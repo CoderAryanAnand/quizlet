@@ -65,14 +65,14 @@ HTML_TEMPLATE = """
             <form action="/" method="POST" class="space-y-6">
                 <div>
                     <label for="content" class="block text-sm font-medium text-gray-700 mb-2">
-                        Format: <code>Term, Definition</code> (one per line)
+                        Format: <code>Term, Definition</code> (wrap Terms with commas in quotes: <code>"Term, with comma", Definition</code>)
                     </label>
                     <textarea 
                         name="content" 
                         id="content" 
                         rows="12" 
                         class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-4 font-mono text-sm"
-                        placeholder="Apple, A red fruit&#10;Banana, A yellow fruit&#10;Python, A programming language"
+                        placeholder="Apple, A red fruit&#10;Banana, A yellow fruit&#10;&quot;heureux, heureuse&quot;, glücklich"
                         required
                     ></textarea>
                 </div>
@@ -95,6 +95,9 @@ HTML_TEMPLATE = """
             </button>
             <button onclick="switchMode('write')" id="btn-write" class="px-6 py-2 rounded-md text-sm font-medium text-gray-500 hover:text-gray-900 transition-all">
                 Write
+            </button>
+            <button onclick="switchMode('list')" id="btn-list" class="px-6 py-2 rounded-md text-sm font-medium text-gray-500 hover:text-gray-900 transition-all">
+                List
             </button>
         </div>
 
@@ -156,12 +159,17 @@ HTML_TEMPLATE = """
                             <div class="text-sm text-gray-500">
                                 Remaining: <span id="write-remaining" class="font-bold">0</span>
                             </div>
-                            <button onclick="checkAnswer()" id="btn-check" class="inline-flex items-center px-6 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                                Answer
-                            </button>
-                            <button onclick="nextWriteCard()" id="btn-next-write" class="hidden inline-flex items-center px-6 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none">
-                                Next Card
-                            </button>
+                            <div class="flex space-x-3">
+                                <button onclick="overrideAnswer()" id="btn-override" class="hidden inline-flex items-center px-4 py-2 border border-yellow-300 text-sm font-medium rounded-md shadow-sm text-yellow-800 bg-yellow-50 hover:bg-yellow-100 focus:outline-none">
+                                    I was right
+                                </button>
+                                <button onclick="checkAnswer()" id="btn-check" class="inline-flex items-center px-6 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                    Answer
+                                </button>
+                                <button onclick="nextWriteCard()" id="btn-next-write" class="hidden inline-flex items-center px-6 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none">
+                                    Next Card
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -174,6 +182,23 @@ HTML_TEMPLATE = """
                     <h2 class="text-2xl font-bold text-gray-900 mb-2">Nicely done!</h2>
                     <p class="text-gray-500 mb-6">You've reviewed all the terms in this set.</p>
                     <button onclick="resetWriteMode()" class="text-indigo-600 font-medium hover:text-indigo-800">Study Again</button>
+                </div>
+            </div>
+
+            <!-- LIST VIEW -->
+            <div id="view-list" class="hidden">
+                <div class="bg-white shadow-lg rounded-xl overflow-hidden border border-gray-200">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Term</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-2/3">Definition</th>
+                            </tr>
+                        </thead>
+                        <tbody id="list-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Rows will be injected by JavaScript -->
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
@@ -203,27 +228,38 @@ HTML_TEMPLATE = """
         function switchMode(mode) {
             const fcView = document.getElementById('view-flashcards');
             const wrView = document.getElementById('view-write');
+            const listView = document.getElementById('view-list');
+            
             const btnFc = document.getElementById('btn-flashcards');
             const btnWr = document.getElementById('btn-write');
+            const btnList = document.getElementById('btn-list');
+
+            // Utility to set active button state
+            function setActiveButton(activeBtn) {
+                [btnFc, btnWr, btnList].forEach(btn => {
+                    if (btn === activeBtn) {
+                        btn.classList.add('bg-indigo-100', 'text-indigo-700');
+                        btn.classList.remove('text-gray-500', 'hover:text-gray-900');
+                    } else {
+                        btn.classList.remove('bg-indigo-100', 'text-indigo-700');
+                        btn.classList.add('text-gray-500', 'hover:text-gray-900');
+                    }
+                });
+            }
+
+            // Hide all views initially
+            [fcView, wrView, listView].forEach(view => view.classList.add('hidden'));
 
             if (mode === 'flashcards') {
                 fcView.classList.remove('hidden');
-                wrView.classList.add('hidden');
-                
-                btnFc.classList.add('bg-indigo-100', 'text-indigo-700');
-                btnFc.classList.remove('text-gray-500');
-                
-                btnWr.classList.remove('bg-indigo-100', 'text-indigo-700');
-                btnWr.classList.add('text-gray-500');
-            } else {
-                fcView.classList.add('hidden');
+                setActiveButton(btnFc);
+            } else if (mode === 'write') {
                 wrView.classList.remove('hidden');
-
-                btnWr.classList.add('bg-indigo-100', 'text-indigo-700');
-                btnWr.classList.remove('text-gray-500');
-
-                btnFc.classList.remove('bg-indigo-100', 'text-indigo-700');
-                btnFc.classList.add('text-gray-500');
+                setActiveButton(btnWr);
+            } else if (mode === 'list') {
+                listView.classList.remove('hidden');
+                setActiveButton(btnList);
+                renderListView(); // Call function to populate list
             }
         }
 
@@ -276,6 +312,7 @@ HTML_TEMPLATE = """
         let currentWriteCard = null;
         let totalWriteCount = 0;
         let completedWriteCount = 0;
+        let isAnsweredCorrectly = false; // Track if the current card was answered correctly (or overridden)
 
         function initWriteMode() {
             // Create a shuffled copy of cards
@@ -307,51 +344,88 @@ HTML_TEMPLATE = """
             input.disabled = false;
             input.focus();
 
-            // Reset UI
+            // Reset UI for new card
             document.getElementById('write-feedback').classList.add('hidden');
             document.getElementById('btn-check').classList.remove('hidden');
             document.getElementById('btn-next-write').classList.add('hidden');
+            document.getElementById('btn-override').classList.add('hidden');
             document.getElementById('write-remaining').textContent = writeQueue.length;
+            isAnsweredCorrectly = false;
             
+            updateProgressBar();
+        }
+
+        // Helper: Standardize text to handle different apostrophe styles (smart quotes vs straight quotes)
+        function normalizeText(text) {
+            if (!text) return '';
+            return text
+                .toLowerCase()
+                .trim()
+                // Replace curly/smart quotes (’, ‘, etc) with standard straight quote (')
+                .replace(/[\u2018\u2019\u201A\u201B\u2032\u2035]/g, "'");
+        }
+
+        function markCorrect() {
+            const feedback = document.getElementById('write-feedback');
+            
+            // Mark as correct
+            feedback.classList.remove('bg-red-50', 'text-red-800');
+            feedback.classList.add('bg-green-50', 'text-green-800');
+            feedback.innerHTML = `<strong>Correct!</strong> The answer is <em>${currentWriteCard.term}</em>.`;
+
+            // Handle queue
+            if (!isAnsweredCorrectly) {
+                writeQueue.shift(); // Remove the card that was at the start
+                completedWriteCount++;
+            }
+            isAnsweredCorrectly = true; // Prevents double counting if overridden after being incorrect
+            
+            // Update buttons
+            document.getElementById('btn-check').classList.add('hidden');
+            document.getElementById('btn-override').classList.add('hidden');
+            document.getElementById('btn-next-write').classList.remove('hidden');
+            document.getElementById('write-input').disabled = true;
+            document.getElementById('btn-next-write').focus();
+
             updateProgressBar();
         }
 
         function checkAnswer() {
             const input = document.getElementById('write-input');
             const feedback = document.getElementById('write-feedback');
-            const userVal = input.value.trim().toLowerCase();
-            const correctVal = currentWriteCard.term.trim().toLowerCase();
+            
+            // Compare normalized versions
+            const userVal = normalizeText(input.value);
+            const correctVal = normalizeText(currentWriteCard.term);
 
             feedback.classList.remove('hidden', 'bg-red-50', 'text-red-800', 'bg-green-50', 'text-green-800');
 
             if (userVal === correctVal) {
-                feedback.classList.add('bg-green-50', 'text-green-800');
-                feedback.innerHTML = `<strong>Correct!</strong> The answer is <em>${currentWriteCard.term}</em>.`;
-                
-                // Remove from queue
-                writeQueue.shift();
-                completedWriteCount++;
-                
-                // Show next button immediately or auto advance? Let's use button for clarity
-                document.getElementById('btn-check').classList.add('hidden');
-                document.getElementById('btn-next-write').classList.remove('hidden');
-                document.getElementById('btn-next-write').focus();
-                
+                markCorrect();
             } else {
                 feedback.classList.add('bg-red-50', 'text-red-800');
                 feedback.innerHTML = `<strong>Incorrect.</strong><br>You said: ${input.value}<br>Correct: <strong>${currentWriteCard.term}</strong>`;
                 
-                // Move to end of queue to try again later
-                const card = writeQueue.shift();
-                writeQueue.push(card);
+                // Move to end of queue to try again later, but only if it wasn't already marked correct
+                if (!isAnsweredCorrectly) {
+                    const card = writeQueue.shift();
+                    writeQueue.push(card);
+                }
                 
+                // Show override and next buttons
                 document.getElementById('btn-check').classList.add('hidden');
+                document.getElementById('btn-override').classList.remove('hidden');
                 document.getElementById('btn-next-write').classList.remove('hidden');
+                document.getElementById('write-input').disabled = true;
                 document.getElementById('btn-next-write').focus();
             }
             
-            input.disabled = true;
             updateProgressBar();
+        }
+        
+        function overrideAnswer() {
+            // This function is only called when the answer was previously marked incorrect.
+            markCorrect();
         }
 
         function nextWriteCard() {
@@ -375,6 +449,22 @@ HTML_TEMPLATE = """
                 }
             }
         });
+
+        // --- List View Logic ---
+        function renderListView() {
+            const listBody = document.getElementById('list-body');
+            listBody.innerHTML = ''; // Clear previous content
+
+            cards.forEach(card => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition-colors';
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-normal text-sm font-medium text-gray-900">${card.term}</td>
+                    <td class="px-6 py-4 whitespace-normal text-sm text-gray-500">${card.def}</td>
+                `;
+                listBody.appendChild(row);
+            });
+        }
     </script>
     {% endif %}
 
@@ -391,13 +481,39 @@ def index():
         # Parse the input text (Term, Definition)
         lines = raw_content.strip().split('\n')
         for line in lines:
-            if ',' in line:
+            line = line.strip()
+            if not line:
+                continue
+            
+            term = None
+            definition = None
+
+            # 1. Handle quoted terms: e.g., "Term, with comma", Definition
+            if line.startswith('"'):
+                # Find the closing quote of the term
+                end_quote_index = line.find('"', 1)
+                
+                # Check if a comma follows the closing quote
+                if end_quote_index > 0 and end_quote_index + 1 < len(line) and line[end_quote_index + 1] == ',':
+                    # Term is everything inside the quotes (excluding the quotes)
+                    term = line[1:end_quote_index].strip()
+                    # Definition is everything after the comma (and space)
+                    definition = line[end_quote_index + 2:].strip()
+                
+            # 2. Handle non-quoted terms (simple split)
+            if not term and ',' in line:
                 # split only on first comma
                 parts = line.split(',', 1)
                 term = parts[0].strip()
                 definition = parts[1].strip()
-                if term and definition:
-                    cards.append({'term': term, 'def': definition})
+            
+            # Final clean up and append
+            if term and definition:
+                # Clean up definition: remove surrounding quotes if they exist (e.g., from the previous list)
+                if definition.startswith('"') and definition.endswith('"'):
+                    definition = definition[1:-1].strip() # Also strip whitespace inside quotes
+                    
+                cards.append({'term': term, 'def': definition})
         
         # Store in session to pass to study route
         session['cards'] = cards
